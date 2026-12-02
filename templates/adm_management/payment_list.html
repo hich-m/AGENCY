@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+
+{% block title %}Payments & Settlement Ledger{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-0">Payments & Allocations Ledger</h2>
+        <p class="text-muted small mb-0">Payments made to airlines & collected from clients, and how they split across ADMs</p>
+    </div>
+    <a href="{% url 'payment_create' %}" class="btn btn-primary btn-sm">
+        <i class="bi bi-credit-card-2-front me-1"></i> Record New Payment
+    </a>
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Direction</th>
+                    <th>Party</th>
+                    <th>Bank & Reference</th>
+                    <th>Date & Method</th>
+                    <th>Total Amount</th>
+                    <th>Consumed</th>
+                    <th>Unused Remaining</th>
+                    <th>Allocated ADMs</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in payments %}
+                <tr>
+                    <td>
+                        {% if p.direction == 'TO_AIRLINE' %}
+                            <span class="badge bg-danger"><i class="bi bi-arrow-up-right me-1"></i> Agency to Airline</span>
+                        {% else %}
+                            <span class="badge bg-success"><i class="bi bi-arrow-down-left me-1"></i> Client to Agency</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if p.direction == 'TO_AIRLINE' %}
+                            <span class="badge bg-dark">{{ p.airline.iata_code }}</span> {{ p.airline.name }}
+                        {% else %}
+                            <strong>{{ p.client.name }}</strong>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <strong>{{ p.bank_name|default:"-" }}</strong><br>
+                        <code>{{ p.payment_ref|default:"No Ref" }}</code>
+                    </td>
+                    <td>
+                        {{ p.payment_date|date:"Y-m-d" }}<br>
+                        <span class="badge bg-light text-dark border">{{ p.get_method_display }}</span>
+                    </td>
+                    <td><strong class="fs-6">{{ p.amount }} {{ p.currency }}</strong></td>
+                    <td class="text-muted">{{ p.total_applied }} {{ p.currency }}</td>
+                    <td>
+                        {% if p.remaining_amount > 0 %}
+                            <strong class="text-primary">{{ p.remaining_amount }} {{ p.currency }}</strong>
+                        {% else %}
+                            <span class="badge bg-secondary">Fully Exhausted</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="badge bg-info text-dark rounded-pill">{{ p.adm_allocations.count }} ADMs</span>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="8" class="text-center py-4 text-muted">No payments registered yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

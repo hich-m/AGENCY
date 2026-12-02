@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+
+{% block title %}Tickets & Itineraries{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-0">Tickets & Compliance Status</h2>
+        <p class="text-muted small mb-0">Flight itineraries, automated zone classification, and ACD coverage</p>
+    </div>
+    <a href="{% url 'ticket_create' %}" class="btn btn-primary btn-sm">
+        <i class="bi bi-plus-circle me-1"></i> Issue New Ticket
+    </a>
+</div>
+
+<!-- Filters -->
+<div class="card mb-4 bg-light">
+    <div class="card-body py-2">
+        <form method="get" class="row g-2 align-items-center">
+            <div class="col-auto">
+                <label class="col-form-label small fw-bold">Zone Filter:</label>
+            </div>
+            <div class="col-auto">
+                <select name="zone" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">All Zones</option>
+                    {% for z_code, z_name in zones %}
+                    <option value="{{ z_code }}" {% if zone_filter == z_code %}selected{% endif %}>{{ z_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-auto ms-3">
+                <label class="col-form-label small fw-bold">ACD State:</label>
+            </div>
+            <div class="col-auto">
+                <select name="acd_state" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">All States</option>
+                    <option value="COVERED" {% if acd_filter == 'COVERED' %}selected{% endif %}>Covered</option>
+                    <option value="PARTIAL" {% if acd_filter == 'PARTIAL' %}selected{% endif %}>Partial</option>
+                    <option value="MISSING" {% if acd_filter == 'MISSING' %}selected{% endif %}>Missing</option>
+                    <option value="AMOUNT_PENDING" {% if acd_filter == 'AMOUNT_PENDING' %}selected{% endif %}>Amount Pending</option>
+                    <option value="NOT_REQUIRED" {% if acd_filter == 'NOT_REQUIRED' %}selected{% endif %}>Not Required</option>
+                    <option value="NOT_CLASSIFIED" {% if acd_filter == 'NOT_CLASSIFIED' %}selected{% endif %}>Not Classified</option>
+                </select>
+            </div>
+            <div class="col-auto ms-auto">
+                {% if zone_filter or acd_filter %}
+                <a href="{% url 'ticket_list' %}" class="btn btn-sm btn-outline-secondary">Reset Filters</a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Ticket Number</th>
+                    <th>Passenger / PNR</th>
+                    <th>Airline</th>
+                    <th>Client</th>
+                    <th>Price (DZD)</th>
+                    <th>Zone</th>
+                    <th>ACD Required</th>
+                    <th>ACD Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for t in tickets %}
+                <tr>
+                    <td>
+                        <code>{{ t.ticket_number }}</code><br>
+                        <small class="text-muted">{{ t.issue_date|date:"Y-m-d" }}</small>
+                    </td>
+                    <td>
+                        <strong>{{ t.passenger_name }}</strong><br>
+                        <span class="badge bg-light text-dark border">PNR: {{ t.pnr|default:"N/A" }}</span>
+                    </td>
+                    <td>
+                        <span class="badge bg-dark">{{ t.airline.iata_code }}</span> {{ t.airline.name }}
+                    </td>
+                    <td>
+                        {{ t.client.name }}<br>
+                        <small class="text-muted">{{ t.client.get_client_type_display }}</small>
+                    </td>
+                    <td>
+                        {% if t.ticket_amount_dzd %}
+                            {{ t.ticket_amount_dzd|floatformat:2 }} DZD
+                        {% else %}
+                            <span class="text-muted">-</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if t.zone %}
+                            <span class="badge badge-zone-{{ t.zone }}">{{ t.get_zone_display }}</span>
+                        {% else %}
+                            <span class="badge bg-secondary">Unclassified</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if t.is_acd_required %}
+                            <strong class="text-primary">{{ t.required_amount_dzd|floatformat:2|default:"Pending Admin" }} DZD</strong>
+                        {% else %}
+                            <span class="text-muted">No</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="badge badge-state-{{ t.acd_state }}">{{ t.acd_state }}</span>
+                        {% if t.remaining_acd_dzd %}
+                            <div class="small text-danger">Rem: {{ t.remaining_acd_dzd|floatformat:2 }} DZD</div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <a href="{% url 'ticket_detail' t.ticket_number %}" class="btn btn-sm btn-outline-primary">
+                            Details
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="9" class="text-center py-4 text-muted">No tickets match the selected filters.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

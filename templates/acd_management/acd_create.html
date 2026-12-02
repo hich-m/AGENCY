@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+
+{% block title %}Record Bank ACD{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h4 class="fw-bold mb-0 text-success"><i class="bi bi-bank me-2"></i> Record Bank ACD Document</h4>
+            </div>
+            <div class="card-body p-4">
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Bank Name</label>
+                            <input type="text" name="bank_name" class="form-control" required placeholder="e.g. BNA, CPA, BADR, BEA">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Bank Reference Number</label>
+                            <input type="text" name="acd_ref" class="form-control" required placeholder="e.g. ACD-0101">
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Attestation Date</label>
+                            <input type="date" name="acd_date" class="form-control" required value="{% now 'Y-m-d' %}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Currency</label>
+                            <select name="currency" class="form-select">
+                                {% for c_code, c_label in currencies %}
+                                <option value="{{ c_code }}">{{ c_label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Foreign Currency Amount</label>
+                            <input type="number" step="0.01" name="amount_devis" id="devisInput" class="form-control" required placeholder="e.g. 500.00">
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Exchange Rate (Taux de Change)</label>
+                            <input type="number" step="0.000001" name="taux_de_change" id="rateInput" class="form-control" required placeholder="e.g. 150.250000">
+                            <small class="text-muted">Exact bank rate applied on payment date</small>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Equivalent in Dinars (DZD)</label>
+                            <input type="number" step="0.01" name="equiv_dinar" id="equivInput" class="form-control" required placeholder="e.g. 75125.00">
+                            <small class="text-muted">Auto-computed (must match rate &times; amount &plusmn;0.01 DZD)</small>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label small fw-bold">Notes / Comments</label>
+                            <input type="text" name="notes" class="form-control" placeholder="Optional notes...">
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{% url 'acd_list' %}" class="btn btn-light">Cancel</a>
+                        <button type="submit" class="btn btn-success px-4">Save Bank ACD</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const devisInput = document.getElementById('devisInput');
+    const rateInput = document.getElementById('rateInput');
+    const equivInput = document.getElementById('equivInput');
+
+    function updateEquiv() {
+        const d = parseFloat(devisInput.value);
+        const r = parseFloat(rateInput.value);
+        if (!isNaN(d) && !isNaN(r)) {
+            equivInput.value = (d * r).toFixed(2);
+        }
+    }
+    devisInput.addEventListener('input', updateEquiv);
+    rateInput.addEventListener('input', updateEquiv);
+</script>
+{% endblock %}

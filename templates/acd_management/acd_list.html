@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+
+{% block title %}ACD Bank Attestations{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-0">Bank ACD Documents (Attestation Cession Devis)</h2>
+        <p class="text-muted small mb-0">Proof of foreign-currency payment to banks and coverage allocation across tickets</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'acd_pending_tickets' %}" class="btn btn-outline-warning btn-sm">
+            <i class="bi bi-clock-history me-1"></i> View Pending Tickets
+        </a>
+        <a href="{% url 'acd_create' %}" class="btn btn-success btn-sm">
+            <i class="bi bi-plus-circle me-1"></i> Record Bank ACD
+        </a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Bank & Reference</th>
+                    <th>Date</th>
+                    <th>Foreign Currency Amount</th>
+                    <th>Exchange Rate</th>
+                    <th>Dinar Equivalent (DZD)</th>
+                    <th>Allocated (DZD)</th>
+                    <th>Remaining (DZD)</th>
+                    <th>Covered Tickets</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in acds %}
+                <tr>
+                    <td>
+                        <strong class="fs-6">{{ a.bank_name }}</strong><br>
+                        <code>{{ a.acd_ref }}</code>
+                    </td>
+                    <td>{{ a.acd_date|date:"Y-m-d" }}</td>
+                    <td><strong class="text-primary">{{ a.amount_devis }} {{ a.currency }}</strong></td>
+                    <td><code>{{ a.taux_de_change }}</code></td>
+                    <td><strong>{{ a.equiv_dinar|floatformat:2 }} DZD</strong></td>
+                    <td class="text-success fw-bold">{{ a.allocated_dzd|floatformat:2 }} DZD</td>
+                    <td>
+                        {% if a.remaining_dzd > 0 %}
+                            <strong class="text-primary">{{ a.remaining_dzd|floatformat:2 }} DZD</strong>
+                        {% else %}
+                            <span class="badge bg-secondary">Fully Exhausted</span>
+                        {% endif %}
+                    </td>
+                    <td><span class="badge bg-dark rounded-pill">{{ a.nb_tickets }} tickets</span></td>
+                    <td>
+                        <a href="{% url 'acd_detail' a.id %}" class="btn btn-sm btn-outline-dark">
+                            View / Allocate
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="9" class="text-center py-4 text-muted">No ACD bank documents registered yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+
+{% block title %}Tickets Pending ACD Compliance{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-0 text-warning-emphasis"><i class="bi bi-shield-exclamation text-warning me-2"></i> Tickets Pending Bank ACD Coverage</h2>
+        <p class="text-muted small mb-0">Tickets requiring bank attestations before issuance/travel (State: Amount Pending, Missing, or Partial)</p>
+    </div>
+    <a href="{% url 'acd_list' %}" class="btn btn-outline-dark btn-sm">
+        <i class="bi bi-bank me-1"></i> Available Bank ACDs
+    </a>
+</div>
+
+<div class="alert alert-warning d-flex align-items-center gap-2 mb-4" role="alert">
+    <i class="bi bi-info-circle-fill fs-4 text-warning"></i>
+    <div>
+        <strong>Regulatory Notice:</strong> Tickets in this list must have their bank ACD completed before departure to comply with Algerian foreign exchange regulations. Tell clients to prepare their foreign currency payment at their bank.
+    </div>
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Ticket Number</th>
+                    <th>Passenger / PNR</th>
+                    <th>Airline</th>
+                    <th>Client (Payer)</th>
+                    <th>Zone</th>
+                    <th>Required (DZD)</th>
+                    <th>Allocated (DZD)</th>
+                    <th>Missing Remaining</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for t in pending_tickets %}
+                <tr class="{% if t.acd_state == 'MISSING' %}table-danger{% elif t.acd_state == 'PARTIAL' %}table-warning{% endif %}">
+                    <td>
+                        <code>{{ t.ticket_number }}</code><br>
+                        <small class="text-muted">Issued: {{ t.issue_date|date:"Y-m-d" }}</small>
+                    </td>
+                    <td>
+                        <strong>{{ t.passenger_name }}</strong><br>
+                        <span class="badge bg-light text-dark border">PNR: {{ t.pnr|default:"N/A" }}</span>
+                    </td>
+                    <td><span class="badge bg-dark">{{ t.airline.iata_code }}</span> {{ t.airline.name }}</td>
+                    <td>{{ t.client.name }} ({{ t.client.phone|default:"No phone" }})</td>
+                    <td><span class="badge badge-zone-{{ t.zone }}">{{ t.get_zone_display }}</span></td>
+                    <td>
+                        {% if t.required_amount_dzd %}
+                            <strong>{{ t.required_amount_dzd|floatformat:2 }} DZD</strong>
+                        {% else %}
+                            <span class="badge bg-secondary">Awaiting Admin Input</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-success fw-bold">{{ t.allocated_acd_dzd|floatformat:2 }} DZD</td>
+                    <td>
+                        {% if t.remaining_acd_dzd %}
+                            <strong class="text-danger fs-6">{{ t.remaining_acd_dzd|floatformat:2 }} DZD</strong>
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="badge badge-state-{{ t.acd_state }}">{{ t.acd_state }}</span>
+                    </td>
+                    <td>
+                        <a href="{% url 'ticket_detail' t.ticket_number %}" class="btn btn-sm btn-outline-primary">
+                            Resolve / Details
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="10" class="text-center py-5 text-muted">
+                        <i class="bi bi-check-circle-fill text-success fs-2 d-block mb-2"></i>
+                        <h5>No Pending ACD Tickets!</h5>
+                        <p class="small mb-0">All international tickets requiring foreign-exchange banking attestations are fully covered.</p>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+
+{% block title %}Record Payment{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h4 class="fw-bold mb-0 text-primary"><i class="bi bi-credit-card-2-front me-2"></i> Record Bank Payment / Settlement</h4>
+            </div>
+            <div class="card-body p-4">
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-12">
+                            <label class="form-label small fw-bold">Payment Direction</label>
+                            <select name="direction" id="dirSelect" class="form-select" required>
+                                {% for d_code, d_label in directions %}
+                                <option value="{{ d_code }}">{{ d_label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-md-6" id="airlineGroup">
+                            <label class="form-label small fw-bold">Destination Airline</label>
+                            <select name="airline_id" class="form-select">
+                                <option value="">-- Select Airline --</option>
+                                {% for al in airlines %}
+                                <option value="{{ al.id }}">{{ al.iata_code }} - {{ al.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-md-6" id="clientGroup" style="display:none;">
+                            <label class="form-label small fw-bold">Payer Client</label>
+                            <select name="client_id" class="form-select">
+                                <option value="">-- Select Client --</option>
+                                {% for cl in clients %}
+                                <option value="{{ cl.id }}">{{ cl.name }} ({{ cl.get_client_type_display }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Payment Method</label>
+                            <select name="method" class="form-select">
+                                {% for m_code, m_label in methods %}
+                                <option value="{{ m_code }}">{{ m_label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Bank Name</label>
+                            <input type="text" name="bank_name" class="form-control" placeholder="e.g. BNA, CPA, BEA">
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Payment / Cheque / Transfer Reference</label>
+                            <input type="text" name="payment_ref" class="form-control" placeholder="e.g. TRF-77821">
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Amount</label>
+                            <input type="number" step="0.01" name="amount" class="form-control" required placeholder="e.g. 250.00">
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Currency</label>
+                            <select name="currency" class="form-select">
+                                <option value="EUR">EUR</option>
+                                <option value="DZD">DZD</option>
+                                <option value="USD">USD</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Payment Date</label>
+                            <input type="date" name="payment_date" class="form-control" required value="{% now 'Y-m-d' %}">
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label small fw-bold">Notes</label>
+                            <input type="text" name="notes" class="form-control" placeholder="Optional notes...">
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{% url 'payment_list' %}" class="btn btn-light">Cancel</a>
+                        <button type="submit" class="btn btn-primary px-4">Save Payment</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const dirSelect = document.getElementById('dirSelect');
+    const airlineGroup = document.getElementById('airlineGroup');
+    const clientGroup = document.getElementById('clientGroup');
+
+    function toggleParty() {
+        if (dirSelect.value === 'TO_AIRLINE') {
+            airlineGroup.style.display = 'block';
+            clientGroup.style.display = 'none';
+        } else {
+            airlineGroup.style.display = 'none';
+            clientGroup.style.display = 'block';
+        }
+    }
+    dirSelect.addEventListener('change', toggleParty);
+    toggleParty();
+</script>
+{% endblock %}

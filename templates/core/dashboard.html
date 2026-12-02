@@ -1,0 +1,207 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-0">Overview & Financial Control</h2>
+        <p class="text-muted small mb-0">Real-time status of ADM penalties and Algerian ACD banking compliance</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'ticket_create' %}" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-ticket-plus me-1"></i> New Ticket
+        </a>
+        <a href="{% url 'adm_create' %}" class="btn btn-outline-danger btn-sm">
+            <i class="bi bi-exclamation-octagon me-1"></i> Register ADM
+        </a>
+        <a href="{% url 'acd_create' %}" class="btn btn-outline-success btn-sm">
+            <i class="bi bi-bank me-1"></i> Record Bank ACD
+        </a>
+    </div>
+</div>
+
+<!-- KPI Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card border-start border-4 border-danger h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small text-uppercase fw-bold">Overdue ADMs</span>
+                    <span class="badge bg-danger rounded-pill">{{ overdue_count }}</span>
+                </div>
+                <h3 class="fw-bold mb-1 text-danger">{{ overdue_count }}</h3>
+                <div class="text-muted small">
+                    Total: {{ total_adms_count }} active ADM penalties
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card border-start border-4 border-warning h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small text-uppercase fw-bold">Agency Absorbed Loss</span>
+                    <i class="bi bi-graph-down text-warning fs-4"></i>
+                </div>
+                <h3 class="fw-bold mb-1">{{ total_absorbed|floatformat:2 }} <small class="fs-6 text-muted">EUR</small></h3>
+                <div class="text-muted small">Penalties absorbed on agency account</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card border-start border-4 border-primary h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small text-uppercase fw-bold">Client Recharged Debt</span>
+                    <i class="bi bi-cash-coin text-primary fs-4"></i>
+                </div>
+                <h3 class="fw-bold mb-1">{{ client_debt|floatformat:2 }} <small class="fs-6 text-muted">EUR</small></h3>
+                <div class="text-muted small">Uncollected amount from clients</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card border-start border-4 border-info h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small text-uppercase fw-bold">Tickets Needing ACD</span>
+                    <span class="badge bg-info text-dark rounded-pill">{{ pending_tickets_count }}</span>
+                </div>
+                <h3 class="fw-bold mb-1 text-info-emphasis">{{ pending_tickets_count }}</h3>
+                <div class="text-muted small">Pending, missing or partial bank ACD</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Overdue ADMs Section (v_adm_overdue) -->
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0 text-danger d-flex align-items-center gap-2">
+                    <i class="bi bi-alarm-fill"></i> Overdue ADMs Requiring Immediate Action
+                </h6>
+                <a href="{% url 'adm_list' %}?overdue=1" class="btn btn-sm btn-link text-decoration-none">View All</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Airline Ref</th>
+                            <th>Ticket</th>
+                            <th>Due Airline</th>
+                            <th>Due Date</th>
+                            <th>Overdue</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for adm in overdue_adms %}
+                        <tr>
+                            <td>
+                                <strong>{{ adm.airline_adm_ref }}</strong><br>
+                                <span class="badge bg-secondary">{{ adm.airline.iata_code }}</span>
+                            </td>
+                            <td>
+                                <code>{{ adm.ticket.ticket_number }}</code><br>
+                                <span class="text-muted">{{ adm.ticket.passenger_name }}</span>
+                            </td>
+                            <td>
+                                <strong class="text-danger">{{ adm.remaining_to_airline }} {{ adm.currency }}</strong><br>
+                                <small class="text-muted">Total: {{ adm.amount_due_airline }}</small>
+                            </td>
+                            <td>{{ adm.payment_due_date|date:"Y-m-d" }}</td>
+                            <td>
+                                <span class="badge bg-danger">{{ adm.days_overdue }} days</span>
+                            </td>
+                            <td>
+                                <a href="{% url 'adm_detail' adm.id %}" class="btn btn-sm btn-outline-dark">Review</a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center py-4 text-muted">
+                                <i class="bi bi-check-circle-fill text-success fs-3 d-block mb-1"></i>
+                                Great! No ADMs are currently overdue.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ACD Compliance Pending Tickets (v_ticket_acd_pending) -->
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0 text-primary d-flex align-items-center gap-2">
+                    <i class="bi bi-shield-exclamation text-warning"></i> Pending ACD Compliance Tickets
+                </h6>
+                <a href="{% url 'acd_pending_tickets' %}" class="btn btn-sm btn-link text-decoration-none">View All</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Ticket</th>
+                            <th>Zone</th>
+                            <th>Required (DZD)</th>
+                            <th>Remaining</th>
+                            <th>State</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for ticket in pending_tickets %}
+                        <tr>
+                            <td>
+                                <strong>{{ ticket.passenger_name }}</strong><br>
+                                <code>{{ ticket.ticket_number }}</code>
+                            </td>
+                            <td>
+                                <span class="badge badge-zone-{{ ticket.zone }}">{{ ticket.zone }}</span>
+                            </td>
+                            <td>
+                                {% if ticket.required_amount_dzd %}
+                                    {{ ticket.required_amount_dzd|floatformat:2 }} DZD
+                                {% else %}
+                                    <span class="text-muted fst-italic">Amount pending</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if ticket.remaining_acd_dzd != None %}
+                                    <strong class="text-danger">{{ ticket.remaining_acd_dzd|floatformat:2 }} DZD</strong>
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="badge badge-state-{{ ticket.acd_state }}">{{ ticket.acd_state }}</span>
+                            </td>
+                            <td>
+                                <a href="{% url 'ticket_detail' ticket.ticket_number %}" class="btn btn-sm btn-outline-primary">Manage</a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center py-4 text-muted">
+                                <i class="bi bi-shield-fill-check text-success fs-3 d-block mb-1"></i>
+                                All tickets requiring an ACD are 100% covered!
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

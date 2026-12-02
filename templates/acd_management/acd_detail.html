@@ -1,0 +1,160 @@
+{% extends 'base.html' %}
+
+{% block title %}ACD {{ acd.acd_ref }}{% endblock %}
+
+{% block content %}
+<div class="mb-4 d-flex justify-content-between align-items-center">
+    <div>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-1">
+                <li class="breadcrumb-item"><a href="{% url 'acd_list' %}">Bank ACDs</a></li>
+                <li class="breadcrumb-item active">{{ acd.acd_ref }}</li>
+            </ol>
+        </nav>
+        <h2 class="fw-bold mb-0">Bank ACD: <code>{{ acd.acd_ref }}</code> ({{ acd.bank_name }})</h2>
+    </div>
+    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#allocateModal">
+        <i class="bi bi-link-45deg me-1"></i> Allocate to Ticket
+    </button>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-white py-3 fw-bold">Bank Attestation Details</div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-5 text-muted">Bank Name:</dt>
+                    <dd class="col-sm-7 fw-bold">{{ acd.bank_name }}</dd>
+
+                    <dt class="col-sm-5 text-muted">Bank Reference:</dt>
+                    <dd class="col-sm-7"><code>{{ acd.acd_ref }}</code></dd>
+
+                    <dt class="col-sm-5 text-muted">Attestation Date:</dt>
+                    <dd class="col-sm-7">{{ acd.acd_date|date:"Y-m-d" }}</dd>
+
+                    <dt class="col-sm-5 text-muted">Foreign Currency Amount:</dt>
+                    <dd class="col-sm-7 fw-bold text-primary">{{ acd.amount_devis }} {{ acd.currency }}</dd>
+
+                    <dt class="col-sm-5 text-muted">Exchange Rate (Taux):</dt>
+                    <dd class="col-sm-7"><code>{{ acd.taux_de_change }}</code> DZD / {{ acd.currency }}</dd>
+
+                    <dt class="col-sm-5 text-muted">Equivalent in Dinars:</dt>
+                    <dd class="col-sm-7 fw-bold text-success fs-5">{{ acd.equiv_dinar|floatformat:2 }} DZD</dd>
+
+                    <dt class="col-sm-5 text-muted">Notes:</dt>
+                    <dd class="col-sm-7">{{ acd.notes|default:"-" }}</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card h-100 border-start border-4 border-success">
+            <div class="card-header bg-white py-3 fw-bold">Fund Allocation Balance</div>
+            <div class="card-body">
+                <div class="mb-4">
+                    <span class="text-muted small text-uppercase fw-bold">Total Dinar Equivalent</span>
+                    <h3 class="fw-bold">{{ acd.equiv_dinar|floatformat:2 }} DZD</h3>
+                </div>
+
+                <div class="row text-center mb-3">
+                    <div class="col-6 border-end">
+                        <span class="text-muted small">Allocated</span>
+                        <h4 class="fw-bold text-success">{{ acd.allocated_dzd|floatformat:2 }} DZD</h4>
+                    </div>
+                    <div class="col-6">
+                        <span class="text-muted small">Available Remaining</span>
+                        <h4 class="fw-bold text-primary">{{ acd.remaining_dzd|floatformat:2 }} DZD</h4>
+                    </div>
+                </div>
+
+                <div class="progress" style="height: 10px;">
+                    <div class="progress-bar bg-success" role="progressbar" style="width: {% widthratio acd.allocated_dzd acd.equiv_dinar 100 %}%;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Covered Tickets Table -->
+<div class="card mb-4">
+    <div class="card-header bg-white py-3 fw-bold"><i class="bi bi-ticket-detailed me-1"></i> Tickets Covered by this Bank ACD</div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Ticket Number</th>
+                    <th>Passenger / PNR</th>
+                    <th>Zone</th>
+                    <th>Ticket Required (DZD)</th>
+                    <th>Allocated from this ACD</th>
+                    <th>Ticket ACD State</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for alloc in acd.ticket_allocations.all %}
+                <tr>
+                    <td>
+                        <a href="{% url 'ticket_detail' alloc.ticket.ticket_number %}">
+                            <code>{{ alloc.ticket.ticket_number }}</code>
+                        </a>
+                    </td>
+                    <td>
+                        <strong>{{ alloc.ticket.passenger_name }}</strong><br>
+                        <small class="text-muted">PNR: {{ alloc.ticket.pnr|default:"N/A" }}</small>
+                    </td>
+                    <td><span class="badge badge-zone-{{ alloc.ticket.zone }}">{{ alloc.ticket.zone }}</span></td>
+                    <td>{{ alloc.ticket.required_amount_dzd|floatformat:2 }} DZD</td>
+                    <td><strong class="text-success">{{ alloc.amount_allocated|floatformat:2 }} DZD</strong></td>
+                    <td><span class="badge badge-state-{{ alloc.ticket.acd_state }}">{{ alloc.ticket.acd_state }}</span></td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center py-4 text-muted">No tickets linked to this ACD yet. Click "Allocate to Ticket" above to assign funds.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal: Allocate to Ticket -->
+<div class="modal fade" id="allocateModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="allocate">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Allocate ACD Funds to Ticket</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Select Eligible Ticket (Zone B or Zone A_ACD with pending balance)</label>
+                        <select name="ticket_number" class="form-select" required>
+                            {% for t in eligible_tickets %}
+                            <option value="{{ t.ticket_number }}">
+                                {{ t.ticket_number }} - {{ t.passenger_name }} (Needs: {{ t.remaining_acd_dzd|floatformat:2 }} DZD)
+                            </option>
+                            {% empty %}
+                            <option value="">No pending tickets requiring ACD</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Amount to Allocate (DZD)</label>
+                        <input type="number" step="0.01" name="amount_allocated" class="form-control" required placeholder="e.g. 50000.00" max="{{ acd.remaining_dzd }}">
+                        <small class="text-muted">Available on this ACD: <strong>{{ acd.remaining_dzd|floatformat:2 }} DZD</strong></small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" {% if not eligible_tickets or acd.remaining_dzd <= 0 %}disabled{% endif %}>Confirm Allocation</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

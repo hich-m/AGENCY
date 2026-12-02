@@ -1,0 +1,286 @@
+{% extends 'base.html' %}
+
+{% block title %}Ticket {{ ticket.ticket_number }}{% endblock %}
+
+{% block content %}
+<div class="mb-4 d-flex justify-content-between align-items-center">
+    <div>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-1">
+                <li class="breadcrumb-item"><a href="{% url 'ticket_list' %}">Tickets</a></li>
+                <li class="breadcrumb-item active">{{ ticket.ticket_number }}</li>
+            </ol>
+        </nav>
+        <h2 class="fw-bold mb-0">Ticket Details: <code>{{ ticket.ticket_number }}</code></h2>
+    </div>
+    <div>
+        <form method="post" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="classify">
+            <input type="hidden" name="force" value="1">
+            <button type="submit" class="btn btn-outline-secondary btn-sm" onclick="return confirm('Re-evaluate itinerary and classify zone?');">
+                <i class="bi bi-arrow-repeat me-1"></i> Re-Classify Itinerary
+            </button>
+        </form>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- Ticket Core Info -->
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-white py-3 fw-bold">General Information</div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4 text-muted">Passenger Name:</dt>
+                    <dd class="col-sm-8 fw-bold">{{ ticket.passenger_name }}</dd>
+
+                    <dt class="col-sm-4 text-muted">PNR Reference:</dt>
+                    <dd class="col-sm-8"><code>{{ ticket.pnr|default:"N/A" }}</code></dd>
+
+                    <dt class="col-sm-4 text-muted">Issuing Airline:</dt>
+                    <dd class="col-sm-8"><span class="badge bg-dark">{{ ticket.airline.iata_code }}</span> {{ ticket.airline.name }} (Code: {{ ticket.airline.numeric_code }})</dd>
+
+                    <dt class="col-sm-4 text-muted">Client:</dt>
+                    <dd class="col-sm-8">{{ ticket.client.name }} ({{ ticket.client.get_client_type_display }})</dd>
+
+                    <dt class="col-sm-4 text-muted">Issue Date:</dt>
+                    <dd class="col-sm-8">{{ ticket.issue_date|date:"d M Y" }}</dd>
+
+                    <dt class="col-sm-4 text-muted">Issued By Agent:</dt>
+                    <dd class="col-sm-8">{{ ticket.issued_by|default:"System" }}</dd>
+
+                    <dt class="col-sm-4 text-muted">Ticket Price:</dt>
+                    <dd class="col-sm-8 fw-bold text-success">{{ ticket.ticket_amount_dzd|floatformat:2|default:"0.00" }} DZD</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <!-- ACD Status & Classification -->
+    <div class="col-lg-6">
+        <div class="card h-100 border-start border-4 {% if ticket.is_acd_required %}border-warning{% else %}border-success{% endif %}">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <span class="fw-bold">ACD Banking Compliance Status</span>
+                <span class="badge badge-state-{{ ticket.acd_state }} fs-6">{{ ticket.acd_state }}</span>
+            </div>
+            <div class="card-body">
+                <dl class="row mb-3">
+                    <dt class="col-sm-5 text-muted">Classification Zone:</dt>
+                    <dd class="col-sm-7">
+                        {% if ticket.zone %}
+                            <span class="badge badge-zone-{{ ticket.zone }} fs-6">{{ ticket.get_zone_display }}</span>
+                        {% else %}
+                            <span class="badge bg-secondary">Unclassified</span>
+                        {% endif %}
+                    </dd>
+
+                    <dt class="col-sm-5 text-muted">ACD Required?</dt>
+                    <dd class="col-sm-7 fw-bold">
+                        {% if ticket.is_acd_required %}
+                            <span class="text-danger"><i class="bi bi-exclamation-triangle me-1"></i> YES</span>
+                        {% else %}
+                            <span class="text-success"><i class="bi bi-check-circle me-1"></i> NO (Zone {{ ticket.zone }})</span>
+                        {% endif %}
+                    </dd>
+
+                    <dt class="col-sm-5 text-muted">Required DZD Amount:</dt>
+                    <dd class="col-sm-7">
+                        {% if ticket.required_amount_dzd %}
+                            <strong>{{ ticket.required_amount_dzd|floatformat:2 }} DZD</strong>
+                        {% else %}
+                            <span class="text-muted">N/A</span>
+                        {% endif %}
+                    </dd>
+
+                    <dt class="col-sm-5 text-muted">Allocated from Bank:</dt>
+                    <dd class="col-sm-7 text-success fw-bold">{{ ticket.allocated_acd_dzd|floatformat:2 }} DZD</dd>
+
+                    <dt class="col-sm-5 text-muted">Remaining Missing:</dt>
+                    <dd class="col-sm-7">
+                        {% if ticket.remaining_acd_dzd %}
+                            <span class="text-danger fw-bold">{{ ticket.remaining_acd_dzd|floatformat:2 }} DZD</span>
+                        {% else %}
+                            <span class="text-success">0.00 DZD</span>
+                        {% endif %}
+                    </dd>
+                </dl>
+
+                {% if ticket.zone == 'A_ACD' and is_admin %}
+                <div class="p-3 bg-light rounded border mt-3">
+                    <form method="post" class="row g-2 align-items-center">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="set_acd_amount">
+                        <div class="col-auto">
+                            <label class="col-form-label small fw-bold"><i class="bi bi-shield-lock-fill text-danger me-1"></i> Admin: Set Zone A ACD Amount (DZD):</label>
+                        </div>
+                        <div class="col-auto">
+                            <input type="number" step="0.01" name="acd_required_amount" class="form-control form-control-sm" required value="{{ ticket.acd_required_amount|default:'' }}" placeholder="e.g. 95000.00">
+                        </div>
+                        <div class="col-auto">
+                            <button type="submit" class="btn btn-sm btn-dark">Update Amount</button>
+                        </div>
+                    </form>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Flight Itinerary Segments -->
+<div class="card mb-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold mb-0"><i class="bi bi-map me-1"></i> Flight Itinerary Segments</h6>
+        <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#addSegmentModal">
+            <i class="bi bi-plus-circle me-1"></i> Add Flight Leg
+        </button>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th style="width: 80px;">Seq</th>
+                    <th>Departure Airport</th>
+                    <th>Arrival Airport</th>
+                    <th>Flight Type</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for seg in ticket.segments.all %}
+                <tr>
+                    <td><span class="badge bg-secondary rounded-pill">#{{ seg.seq }}</span></td>
+                    <td>
+                        <strong>{{ seg.from_airport.iata_code }}</strong> - {{ seg.from_airport.name }}
+                        <span class="badge bg-light text-dark border ms-1">{{ seg.from_airport.country_code }}</span>
+                        {% if seg.seq == 1 %}
+                            <span class="badge bg-warning text-dark ms-2"><i class="bi bi-star-fill"></i> First Departure (Decides Rule R1/R2)</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <strong>{{ seg.to_airport.iata_code }}</strong> - {{ seg.to_airport.name }}
+                        <span class="badge bg-light text-dark border ms-1">{{ seg.to_airport.country_code }}</span>
+                    </td>
+                    <td>
+                        {% if seg.from_airport.country_code == 'DZ' and seg.to_airport.country_code == 'DZ' %}
+                            <span class="badge bg-success">Domestic DZ</span>
+                        {% else %}
+                            <span class="badge bg-primary">International</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="4" class="text-center py-3 text-muted">No flight segments added yet. Add an itinerary leg to classify the ticket.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Bank ACD Allocations & Linked ADMs -->
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-white py-3 fw-bold"><i class="bi bi-bank me-1"></i> Bank ACD Documents Allocated to Ticket</div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Bank / Ref</th>
+                            <th>Date</th>
+                            <th>Allocated (DZD)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for alloc in ticket.acd_allocations.all %}
+                        <tr>
+                            <td>
+                                <strong>{{ alloc.acd.bank_name }}</strong> - <code>{{ alloc.acd.acd_ref }}</code>
+                            </td>
+                            <td>{{ alloc.acd.acd_date|date:"Y-m-d" }}</td>
+                            <td class="fw-bold text-success">{{ alloc.amount_allocated|floatformat:2 }} DZD</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="3" class="text-center py-3 text-muted">No bank ACD allocations for this ticket.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-white py-3 fw-bold"><i class="bi bi-exclamation-octagon text-danger me-1"></i> ADM Penalties on this Ticket</div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Airline Ref</th>
+                            <th>Type</th>
+                            <th>Due Airline</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for adm in ticket.adms.all %}
+                        <tr>
+                            <td><a href="{% url 'adm_detail' adm.id %}"><code>{{ adm.airline_adm_ref }}</code></a></td>
+                            <td>{{ adm.get_adm_type_display }}</td>
+                            <td><strong>{{ adm.amount_due_airline }} {{ adm.currency }}</strong></td>
+                            <td><span class="badge bg-secondary">{{ adm.status }}</span></td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4" class="text-center py-3 text-muted">No ADMs filed against this ticket.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Segment Modal -->
+<div class="modal fade" id="addSegmentModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add_segment">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Add Flight Segment</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Departure Airport</label>
+                        <select name="from_airport" class="form-select" required>
+                            {% for ap in airports %}
+                            <option value="{{ ap.iata_code }}">{{ ap.iata_code }} - {{ ap.name }} ({{ ap.country_code }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Arrival Airport</label>
+                        <select name="to_airport" class="form-select" required>
+                            {% for ap in airports %}
+                            <option value="{{ ap.iata_code }}">{{ ap.iata_code }} - {{ ap.name }} ({{ ap.country_code }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Leg & Update</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

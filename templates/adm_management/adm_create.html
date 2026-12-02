@@ -1,0 +1,119 @@
+{% extends 'base.html' %}
+
+{% block title %}Register New ADM{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h4 class="fw-bold mb-0 text-danger"><i class="bi bi-exclamation-octagon me-2"></i> Register Airline ADM Penalty</h4>
+            </div>
+            <div class="card-body p-4">
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Ticket Concerned</label>
+                            <select name="ticket_number" class="form-select" required>
+                                {% for t in tickets %}
+                                <option value="{{ t.ticket_number }}">{{ t.ticket_number }} - {{ t.passenger_name }} ({{ t.airline.iata_code }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Airline ADM Reference</label>
+                            <input type="text" name="airline_adm_ref" class="form-control" required placeholder="e.g. AF-ADM-884512">
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Agency Invoice Ref (Optional)</label>
+                            <input type="text" name="adm_number" class="form-control" placeholder="e.g. INV-2026-0042">
+                            <small class="text-muted">Used if recharging to client</small>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Penalty Type</label>
+                            <select name="adm_type" class="form-select" required>
+                                {% for type_code, type_label in adm_types %}
+                                <option value="{{ type_code }}">{{ type_label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Currency</label>
+                            <select name="currency" class="form-select">
+                                <option value="EUR">EUR</option>
+                                <option value="USD">USD</option>
+                                <option value="DZD">DZD</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Amount Declared by Airline</label>
+                            <input type="number" step="0.01" name="amount_declared" class="form-control" required placeholder="e.g. 250.00">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Responsibility</label>
+                            <select name="responsibility" id="respSelect" class="form-select">
+                                {% for r_code, r_label in responsibilities %}
+                                <option value="{{ r_code }}">{{ r_label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Amount Charged to Client</label>
+                            <input type="number" step="0.01" name="amount_charged_client" id="clientChargeInput" class="form-control" value="0.00">
+                            <small class="text-muted" id="rechargeHint">Can only be charged if responsibility is Client or Undetermined (Rule R12).</small>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Payment Due Date</label>
+                            <input type="date" name="payment_due_date" class="form-control">
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Issue Date</label>
+                            <input type="date" name="issue_date" class="form-control" required value="{% now 'Y-m-d' %}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Reception Date</label>
+                            <input type="date" name="received_date" class="form-control" required value="{% now 'Y-m-d' %}">
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label small fw-bold">Explanation / Malpractice Motive</label>
+                            <textarea name="explanation" rows="2" class="form-control" placeholder="e.g. Refund processed without fare penalty..."></textarea>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{% url 'adm_list' %}" class="btn btn-light">Cancel</a>
+                        <button type="submit" class="btn btn-danger px-4">Save & Register ADM</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const respSelect = document.getElementById('respSelect');
+    const clientChargeInput = document.getElementById('clientChargeInput');
+    const rechargeHint = document.getElementById('rechargeHint');
+
+    function checkRecharge() {
+        if (respSelect.value === 'AGENCY' || respSelect.value === 'AIRLINE') {
+            clientChargeInput.value = '0.00';
+            clientChargeInput.setAttribute('disabled', 'disabled');
+            rechargeHint.className = 'text-danger fw-bold';
+            rechargeHint.innerText = 'Rule R12 Enforced: Zero can be charged when absorbed by agency or airline fault.';
+        } else {
+            clientChargeInput.removeAttribute('disabled');
+            rechargeHint.className = 'text-muted';
+            rechargeHint.innerText = 'Can only be charged if responsibility is Client or Undetermined (Rule R12).';
+        }
+    }
+    respSelect.addEventListener('change', checkRecharge);
+    checkRecharge();
+</script>
+{% endblock %}

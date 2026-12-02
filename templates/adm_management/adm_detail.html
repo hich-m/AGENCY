@@ -1,0 +1,288 @@
+{% extends 'base.html' %}
+
+{% block title %}ADM {{ adm.airline_adm_ref }}{% endblock %}
+
+{% block content %}
+<div class="mb-4 d-flex justify-content-between align-items-center">
+    <div>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-1">
+                <li class="breadcrumb-item"><a href="{% url 'adm_list' %}">ADMs</a></li>
+                <li class="breadcrumb-item active">{{ adm.airline_adm_ref }}</li>
+            </ol>
+        </nav>
+        <h2 class="fw-bold mb-0">ADM <code>{{ adm.airline_adm_ref }}</code> ({{ adm.airline.name }})</h2>
+    </div>
+    <div class="d-flex gap-2">
+        <button class="btn btn-outline-warning btn-sm" data-bs-toggle="modal" data-bs-target="#disputeModal">
+            <i class="bi bi-chat-square-dots me-1"></i> File / Update Dispute
+        </button>
+        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#allocateModal">
+            <i class="bi bi-cash-coin me-1"></i> Allocate Payment
+        </button>
+    </div>
+</div>
+
+<!-- Financial Summary Grid -->
+<div class="row g-3 mb-4">
+    <!-- Airline Balance -->
+    <div class="col-md-4">
+        <div class="card h-100 border-start border-4 border-danger">
+            <div class="card-body">
+                <span class="text-uppercase text-muted small fw-bold">Airline Side (Owed to Airline)</span>
+                <h4 class="fw-bold my-2 text-danger">{{ adm.amount_due_airline }} {{ adm.currency }}</h4>
+                <div class="small">
+                    Paid so far: <span class="text-success fw-bold">{{ adm.paid_to_airline }} {{ adm.currency }}</span><br>
+                    Remaining Due: <strong class="text-danger">{{ adm.remaining_to_airline }} {{ adm.currency }}</strong><br>
+                    Payment State: <span class="badge bg-secondary">{{ adm.airline_payment_state }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Client Recharge Balance -->
+    <div class="col-md-4">
+        <div class="card h-100 border-start border-4 border-primary">
+            <div class="card-body">
+                <span class="text-uppercase text-muted small fw-bold">Client Side (Recharged)</span>
+                <h4 class="fw-bold my-2 text-primary">{{ adm.amount_charged_client }} {{ adm.currency }}</h4>
+                <div class="small">
+                    Collected: <span class="text-success fw-bold">{{ adm.collected_from_client }} {{ adm.currency }}</span><br>
+                    Remaining Debt: <strong class="text-danger">{{ adm.remaining_from_client }} {{ adm.currency }}</strong><br>
+                    Client: <strong>{{ adm.ticket.client.name }}</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Agency Loss -->
+    <div class="col-md-4">
+        <div class="card h-100 border-start border-4 border-warning">
+            <div class="card-body">
+                <span class="text-uppercase text-muted small fw-bold">Agency Account</span>
+                <h4 class="fw-bold my-2 text-warning-emphasis">{{ adm.agency_absorbed }} {{ adm.currency }}</h4>
+                <div class="small">
+                    Responsibility: <span class="badge bg-dark">{{ adm.get_responsibility_display }}</span><br>
+                    Status: <span class="badge bg-info text-dark">{{ adm.get_status_display }}</span><br>
+                    {% if adm.is_overdue %}
+                        <span class="badge bg-danger mt-1"><i class="bi bi-alarm me-1"></i> {{ adm.days_overdue }} Days Overdue</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- Meta details -->
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-white py-3 fw-bold">Penalty Details</div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4 text-muted">Ticket Number:</dt>
+                    <dd class="col-sm-8"><a href="{% url 'ticket_detail' adm.ticket.ticket_number %}"><code>{{ adm.ticket.ticket_number }}</code></a> ({{ adm.ticket.passenger_name }})</dd>
+
+                    <dt class="col-sm-4 text-muted">Airline:</dt>
+                    <dd class="col-sm-8">{{ adm.airline.name }} ({{ adm.airline.iata_code }})</dd>
+
+                    <dt class="col-sm-4 text-muted">Penalty Type:</dt>
+                    <dd class="col-sm-8"><span class="badge bg-secondary">{{ adm.get_adm_type_display }}</span></dd>
+
+                    <dt class="col-sm-4 text-muted">Agency Invoice Ref:</dt>
+                    <dd class="col-sm-8"><code>{{ adm.adm_number|default:"None (Not billed)" }}</code></dd>
+
+                    <dt class="col-sm-4 text-muted">Issue Date:</dt>
+                    <dd class="col-sm-8">{{ adm.issue_date|date:"Y-m-d" }}</dd>
+
+                    <dt class="col-sm-4 text-muted">Received Date:</dt>
+                    <dd class="col-sm-8">{{ adm.received_date|date:"Y-m-d" }}</dd>
+
+                    <dt class="col-sm-4 text-muted">Payment Due Date:</dt>
+                    <dd class="col-sm-8">{{ adm.payment_due_date|date:"Y-m-d"|default:"None specified" }}</dd>
+
+                    <dt class="col-sm-4 text-muted">Explanation:</dt>
+                    <dd class="col-sm-8">{{ adm.explanation|default:"No explanation entered" }}</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <!-- Disputes History -->
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <span class="fw-bold"><i class="bi bi-chat-square-text me-1"></i> Disputes Timeline</span>
+                <span class="badge bg-light text-dark border">{{ adm.disputes.count }} registered</span>
+            </div>
+            <div class="card-body p-0">
+                <ul class="list-group list-group-flush">
+                    {% for d in adm.disputes.all %}
+                    <li class="list-group-item p-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="badge {% if d.outcome == 'ACCEPTED' %}bg-success{% elif d.outcome == 'PARTIAL' %}bg-warning text-dark{% elif d.outcome == 'REJECTED' %}bg-danger{% else %}bg-secondary{% endif %}">
+                                {{ d.get_outcome_display }}
+                            </span>
+                            <small class="text-muted">Opened: {{ d.opened_date|date:"Y-m-d" }} {% if d.deadline_date %}| Deadline: {{ d.deadline_date|date:"Y-m-d" }}{% endif %}</small>
+                        </div>
+                        <p class="mb-1 small"><strong>Reason:</strong> {{ d.reason }}</p>
+                        {% if d.amount_accepted %}
+                            <div class="small text-success"><strong>Final Accepted:</strong> {{ d.amount_accepted }} {{ adm.currency }}</div>
+                        {% endif %}
+                        {% if d.closed_date %}
+                            <div class="small text-muted">Closed on: {{ d.closed_date|date:"Y-m-d" }}</div>
+                        {% endif %}
+                    </li>
+                    {% empty %}
+                    <li class="list-group-item text-center py-4 text-muted">No disputes opened for this ADM.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Payment Allocations Table -->
+<div class="card mb-4">
+    <div class="card-header bg-white py-3 fw-bold"><i class="bi bi-cash-stack me-1"></i> Payments Settling this ADM</div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Payment Direction</th>
+                    <th>Bank / Ref</th>
+                    <th>Payment Date</th>
+                    <th>Method</th>
+                    <th>Settled on ADM</th>
+                    <th>Consumed from Payment</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for alloc in adm.payment_allocations.all %}
+                <tr>
+                    <td>
+                        {% if alloc.payment.direction == 'TO_AIRLINE' %}
+                            <span class="badge bg-danger"><i class="bi bi-arrow-up-right me-1"></i> Paid to Airline</span>
+                        {% else %}
+                            <span class="badge bg-success"><i class="bi bi-arrow-down-left me-1"></i> Collected from Client</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {{ alloc.payment.bank_name|default:"-" }} - <code>{{ alloc.payment.payment_ref|default:"No Ref" }}</code>
+                    </td>
+                    <td>{{ alloc.payment.payment_date|date:"Y-m-d" }}</td>
+                    <td><span class="badge bg-light text-dark border">{{ alloc.payment.get_method_display }}</span></td>
+                    <td><strong class="text-success">{{ alloc.amount_allocated }} {{ adm.currency }}</strong></td>
+                    <td>
+                        {% if alloc.amount_applied %}
+                            {{ alloc.amount_applied }} {{ alloc.payment.currency }}
+                        {% else %}
+                            {{ alloc.amount_allocated }} {{ alloc.payment.currency }}
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center py-4 text-muted">No payment allocations recorded yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal: File Dispute -->
+<div class="modal fade" id="disputeModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" action="{% url 'adm_dispute_create' adm.id %}">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Open / Record Dispute</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Dispute Opened Date</label>
+                        <input type="date" name="opened_date" class="form-control" required value="{% now 'Y-m-d' %}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Contest Deadline Date</label>
+                        <input type="date" name="deadline_date" class="form-control">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Dispute Reason / Arguments</label>
+                        <textarea name="reason" rows="3" class="form-control" required placeholder="Explain why the penalty is unjustified..."></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Dispute Outcome</label>
+                        <select name="outcome" class="form-select">
+                            <option value="PENDING">PENDING (Awaiting airline response)</option>
+                            <option value="ACCEPTED">ACCEPTED (Penalty fully cancelled)</option>
+                            <option value="PARTIAL">PARTIAL (Reduced penalty amount)</option>
+                            <option value="REJECTED">REJECTED (Airline maintained penalty)</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Reduced Final Amount Accepted ({{ adm.currency }})</label>
+                        <input type="number" step="0.01" name="amount_accepted" class="form-control" placeholder="Leave blank if pending or cancelled">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Closed Date (if resolved)</label>
+                        <input type="date" name="closed_date" class="form-control">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-warning">Save Dispute</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Allocate Payment -->
+<div class="modal fade" id="allocateModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" action="{% url 'adm_payment_allocate' adm.id %}">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Allocate Payment to ADM</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Select Existing Payment with Unused Balance</label>
+                        <select name="payment_id" class="form-select" required>
+                            <optgroup label="--- Payments to Airline ({{ adm.airline.iata_code }}) ---">
+                                {% for p in eligible_airline_payments %}
+                                <option value="{{ p.id }}">{{ p.bank_name }} | Ref: {{ p.payment_ref|default:p.id }} | Rem: {{ p.remaining_amount }} {{ p.currency }}</option>
+                                {% endfor %}
+                            </optgroup>
+                            <optgroup label="--- Payments from Client ({{ adm.ticket.client.name }}) ---">
+                                {% for p in eligible_client_payments %}
+                                <option value="{{ p.id }}">{{ p.bank_name }} | Ref: {{ p.payment_ref|default:p.id }} | Rem: {{ p.remaining_amount }} {{ p.currency }}</option>
+                                {% endfor %}
+                            </optgroup>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Amount to Allocate (in ADM currency: {{ adm.currency }})</label>
+                        <input type="number" step="0.01" name="amount_allocated" class="form-control" required placeholder="e.g. 150.00">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Amount Applied (in Payment currency, if different)</label>
+                        <input type="number" step="0.01" name="amount_applied" class="form-control" placeholder="Required if payment is DZD and ADM is EUR">
+                        <small class="text-muted">e.g. If client paid 30000 DZD to settle 150 EUR, enter 30000.00 here</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Allocate Funds</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
